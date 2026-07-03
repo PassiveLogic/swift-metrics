@@ -20,7 +20,7 @@
 
 #if canImport(FoundationEssentials)
 import FoundationEssentials
-#else
+#elseif canImport(Foundation)
 import Foundation
 #endif
 
@@ -118,6 +118,9 @@ extension Timer {
 }
 #endif
 
+// TimeInterval comes from Foundation(Essentials), which the Embedded wasm
+// SDK does not provide.
+#if canImport(FoundationEssentials) || canImport(Foundation)
 extension Timer {
     /// Convenience for recording a duration based on TimeInterval.
     ///
@@ -128,6 +131,7 @@ extension Timer {
         self.recordSeconds(duration)
     }
 }
+#endif
 
 extension Timer {
     /// Convenience for recording a duration based on `Duration`.
@@ -149,6 +153,10 @@ extension Timer {
 
         self.recordNanoseconds(nanoseconds.partialValue)
     }
+
+    // The clock-based conveniences default to `ContinuousClock`, which is
+    // unavailable in Embedded Swift.
+    #if !hasFeature(Embedded)
 
     /// Convenience for measuring duration of a closure.
     ///
@@ -187,4 +195,6 @@ extension Timer {
         }
         return try await body()
     }
+
+    #endif // !hasFeature(Embedded)
 }

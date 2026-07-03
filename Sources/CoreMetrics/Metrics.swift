@@ -512,6 +512,37 @@ public class Recorder {
         )
     }
 
+    #if hasFeature(Embedded)
+    // Embedded Swift forbids non-final generic methods on non-final classes
+    // (Recorder is subclassed by Gauge). `final` here is invisible to native
+    // builds, which keep the original declarations below.
+
+    /// Record a value.
+    ///
+    /// Recording a value is meant to have "set" semantics, rather than "add" semantics.
+    /// This means that the value of this `Recorder` will match the passed in value, rather than accumulate and sum the values up.
+    ///
+    /// - parameters:
+    ///   - value: Value to record.
+    @inlinable
+    public final func record<DataType: BinaryInteger>(_ value: DataType) {
+        self._handler.record(Int64(value))
+    }
+
+    /// Record a value.
+    ///
+    /// Recording a value is meant to have "set" semantics, rather than "add" semantics.
+    /// This means that the value of this `Recorder` will match the passed in value, rather than accumulate and sum the values up.
+    ///
+    /// - parameters:
+    ///   - value: Value to record.
+    @inlinable
+    public final func record<DataType: BinaryFloatingPoint>(_ value: DataType) {
+        self._handler.record(Double(value))
+    }
+
+    #else
+
     /// Record a value.
     ///
     /// Recording a value is meant to have "set" semantics, rather than "add" semantics.
@@ -535,6 +566,8 @@ public class Recorder {
     public func record<DataType: BinaryFloatingPoint>(_ value: DataType) {
         self._handler.record(Double(value))
     }
+
+    #endif // hasFeature(Embedded)
 }
 
 extension Recorder {
@@ -1005,10 +1038,19 @@ public enum MetricsSystem {
 
         func replaceFactory(_ factory: MetricsFactory, validate: Bool) {
             self.lock.withWriterLock {
+                #if hasFeature(Embedded)
+                // Interpolating an existential requires reflection machinery
+                // that Embedded Swift does not provide.
+                precondition(
+                    !validate || !self.initialized,
+                    "metrics system can only be initialized once per process."
+                )
+                #else
                 precondition(
                     !validate || !self.initialized,
                     "metrics system can only be initialized once per process. currently used factory: \(self._underlying)"
                 )
+                #endif
                 self._underlying = factory
                 self.initialized = true
             }
